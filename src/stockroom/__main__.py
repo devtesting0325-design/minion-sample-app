@@ -17,7 +17,12 @@ def build_parser() -> argparse.ArgumentParser:
     low = sub.add_parser("low-stock", help="list products at or below a threshold")
     low.add_argument("--threshold", type=int, default=reports.DEFAULT_LOW_STOCK_THRESHOLD)
 
-    sub.add_parser("value", help="print the total stock value")
+    val = sub.add_parser("value", help="print the total stock value")
+    val.add_argument(
+        "--by-product",
+        action="store_true",
+        help="list each product's stock value, highest first, then the total",
+    )
 
     for name in ("receive", "ship"):
         cmd = sub.add_parser(name, help=f"{name} stock for a product")
@@ -33,7 +38,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "low-stock":
             print(reports.format_low_stock(reports.low_stock(inventory, args.threshold)))
         elif args.command == "value":
-            print(f"{inventory.total_value():.2f}")
+            if args.by_product:
+                print(reports.format_value_by_product(reports.value_by_product(inventory)))
+            else:
+                print(f"{inventory.total_value():.2f}")
         else:
             new_qty = getattr(inventory, args.command)(args.sku, args.quantity)
             storage.save(inventory, args.file)
