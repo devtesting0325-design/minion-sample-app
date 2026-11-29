@@ -23,3 +23,67 @@ def test_format_low_stock_table(inventory: Inventory) -> None:
 
 def test_format_low_stock_when_nothing_is_low() -> None:
     assert format_low_stock([]) == "No products are low on stock."
+
+
+def _make_inventory(items: list[tuple[str, int, str]]) -> Inventory:
+    from decimal import Decimal
+
+    from stockroom import Product
+
+    inv = Inventory()
+    for sku, qty, price in items:
+        inv.add_product(Product(sku=sku, name=sku.lower(), unit_price=Decimal(price)), qty)
+    return inv
+
+
+def test_value_by_product_sorted_by_value_desc(inventory: Inventory) -> None:
+    from decimal import Decimal
+
+    from stockroom.reports import ValueLine, value_by_product
+
+    lines = value_by_product(inventory)
+    assert [line.sku for line in lines] == ["DRILL-10", "BOLT-M6", "NUT-M6"]
+    assert lines[0] == ValueLine("DRILL-10", 5, Decimal("7.50"), Decimal("37.50"))
+
+
+def test_value_by_product_ties_sorted_by_sku() -> None:
+    from stockroom.reports import value_by_product
+
+    inv = _make_inventory([("B", 2, "1.00"), ("A", 1, "2.00"), ("C", 1, "5.00")])
+    assert [line.sku for line in value_by_product(inv)] == ["C", "A", "B"]
+
+
+def test_value_by_product_includes_zero_stock() -> None:
+    from decimal import Decimal
+
+    from stockroom.reports import value_by_product
+
+    inv = _make_inventory([("A", 3, "1.00"), ("Z", 0, "9.99")])
+    lines = value_by_product(inv)
+    assert [line.sku for line in lines] == ["A", "Z"]
+    assert lines[-1].value == Decimal("0.00")
+    assert lines[-1].quantity == 0
+
+
+def test_value_by_product_empty() -> None:
+    from stockroom.reports import value_by_product
+
+    assert value_by_product(Inventory()) == []
+
+
+def test_format_value_by_product_table(inventory: Inventory) -> None:
+    from stockroom.reports import format_value_by_product, value_by_product
+
+    text = format_value_by_product(value_by_product(inventory))
+    lines = text.splitlines()
+    assert len(lines) == 5
+    assert lines[0].split() == ["SKU", "QTY", "UNIT", "PRICE", "VALUE"]
+    assert lines[1].split() == ["DRILL-10", "5", "7.50", "37.50"]
+    assert lines[-1].split() == ["TOTAL", "67.90"]
+    assert not text.endswith("\n")
+
+
+def test_format_value_by_product_empty() -> None:
+    from stockroom.reports import format_value_by_product
+
+    assert format_value_by_product([]) == "No products in the inventory."
