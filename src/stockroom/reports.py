@@ -1,6 +1,7 @@
 """Reports over an inventory."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 from stockroom.inventory import Inventory
 
@@ -30,3 +31,36 @@ def format_low_stock(lines: list[LowStockLine]) -> str:
         return "No products are low on stock."
     rows = [f"{line.sku:<12} {line.quantity:>6}  {line.name}" for line in lines]
     return "\n".join([f"{'SKU':<12} {'QTY':>6}  NAME", *rows])
+
+
+@dataclass(frozen=True)
+class ValueLine:
+    sku: str
+    quantity: int
+    unit_price: Decimal
+    value: Decimal
+
+
+def value_by_product(inventory: Inventory) -> list[ValueLine]:
+    """Stock value per product, highest value first, ties sorted by SKU."""
+    lines = [
+        ValueLine(
+            p.sku,
+            inventory.quantity(p.sku),
+            p.unit_price,
+            inventory.stock_value(p.sku).quantize(Decimal("0.01")),
+        )
+        for p in inventory.products()
+    ]
+    return sorted(lines, key=lambda line: (-line.value, line.sku))
+
+
+def format_value_by_product(lines: list[ValueLine]) -> str:
+    if not lines:
+        return "No products in the inventory."
+    header = f"{'SKU':<12} {'QTY':>6} {'UNIT PRICE':>10} {'VALUE':>12}"
+    rows = [
+        f"{l.sku:<12} {l.quantity:>6} {l.unit_price:>10.2f} {l.value:>12.2f}" for l in lines
+    ]
+    total = sum((l.value for l in lines), Decimal("0.00"))
+    return "\n".join([header, *rows, f"{'TOTAL':<12} {'':>6} {'':>10} {total:>12.2f}"])

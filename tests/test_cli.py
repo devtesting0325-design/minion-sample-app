@@ -33,3 +33,24 @@ def test_receive_command_saves(inv_file: Path, capsys: pytest.CaptureFixture[str
 def test_unknown_product_is_an_error(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--file", str(inv_file), "ship", "NOPE", "1"]) == 1
     assert "unknown product" in capsys.readouterr().err
+
+
+def test_value_by_product_command(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "value", "--by-product"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [ln.split()[0] for ln in lines[1:]] == ["DRILL-10", "BOLT-M6", "NUT-M6", "TOTAL"]
+    assert lines[-1].endswith("67.90")
+
+
+def test_value_without_flag_unchanged(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "value"]) == 0
+    assert capsys.readouterr().out == "67.90\n"
+
+
+def test_value_by_product_command_empty_inventory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "empty.json"
+    storage.save(Inventory(), path)
+    assert main(["--file", str(path), "value", "--by-product"]) == 0
+    assert capsys.readouterr().out == "No products in the inventory.\n"
