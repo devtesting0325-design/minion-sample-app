@@ -13,6 +13,18 @@ class UnknownProductError(StockroomError):
         self.sku = sku
 
 
+class InsufficientStockError(StockroomError):
+    """Raised when shipping more than the quantity on hand."""
+
+    def __init__(self, sku: str, requested: int, available: int) -> None:
+        super().__init__(
+            f"insufficient stock for {sku}: requested {requested}, available {available}"
+        )
+        self.sku = sku
+        self.requested = requested
+        self.available = available
+
+
 class DuplicateProductError(StockroomError):
     """Raised when adding a product whose SKU already exists."""
 

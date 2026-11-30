@@ -54,3 +54,28 @@ def test_value_by_product_command_empty_inventory(
     storage.save(Inventory(), path)
     assert main(["--file", str(path), "value", "--by-product"]) == 0
     assert capsys.readouterr().out == "No products in the inventory.\n"
+
+
+def test_ship_insufficient_stock_is_an_error(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--file", str(inv_file), "ship", "NUT-M6", "10"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error:")
+    assert "NUT-M6" in err and "10" in err and "4" in err
+    assert storage.load(inv_file).quantity("NUT-M6") == 4
+
+
+@pytest.mark.parametrize("qty", ["0", "-5"])
+def test_ship_non_positive_is_an_error(
+    inv_file: Path, capsys: pytest.CaptureFixture[str], qty: str
+) -> None:
+    assert main(["--file", str(inv_file), "ship", "NUT-M6", qty]) == 1
+    assert capsys.readouterr().err.startswith("error:")
+    assert storage.load(inv_file).quantity("NUT-M6") == 4
+
+
+def test_ship_exact_quantity_saves(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "ship", "NUT-M6", "4"]) == 0
+    assert capsys.readouterr().out.strip() == "NUT-M6: 0"
+    assert storage.load(inv_file).quantity("NUT-M6") == 0
