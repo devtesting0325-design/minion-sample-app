@@ -13,6 +13,7 @@ class Product(BaseModel):
     sku: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1)
     unit_price: Decimal = Field(ge=0, decimal_places=2)
+    reorder_level: int | None = Field(default=None, ge=0, strict=True)
 
     @field_validator("sku")
     @classmethod

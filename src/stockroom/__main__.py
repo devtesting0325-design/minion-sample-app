@@ -14,8 +14,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--file", type=Path, required=True, help="inventory JSON file")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    low = sub.add_parser("low-stock", help="list products at or below a threshold")
-    low.add_argument("--threshold", type=int, default=reports.DEFAULT_LOW_STOCK_THRESHOLD)
+    low = sub.add_parser(
+        "low-stock",
+        help="list products at or below their reorder level (or --threshold if they have none)",
+    )
+    low.add_argument(
+        "--threshold",
+        type=int,
+        default=reports.DEFAULT_LOW_STOCK_THRESHOLD,
+        help="threshold for products without their own reorder level",
+    )
 
     sub.add_parser("value", help="print the total stock value")
 

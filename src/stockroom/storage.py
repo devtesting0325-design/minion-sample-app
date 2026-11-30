@@ -13,7 +13,10 @@ def dump(inventory: Inventory) -> dict:
     return {
         "version": FORMAT_VERSION,
         "products": [
-            {**p.model_dump(mode="json"), "quantity": inventory.quantity(p.sku)}
+            {
+                **p.model_dump(mode="json", exclude_none=True),
+                "quantity": inventory.quantity(p.sku),
+            }
             for p in inventory.products()
         ],
     }

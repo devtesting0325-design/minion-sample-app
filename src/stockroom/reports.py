@@ -17,11 +17,16 @@ class LowStockLine:
 def low_stock(
     inventory: Inventory, threshold: int = DEFAULT_LOW_STOCK_THRESHOLD
 ) -> list[LowStockLine]:
-    """Products whose quantity is at or below the threshold, sorted by SKU."""
+    """Products at or below their reorder level, sorted by SKU.
+
+    A product's own ``reorder_level`` is used when set (0 counts as set);
+    otherwise the ``threshold`` argument applies.
+    """
     return [
         LowStockLine(p.sku, p.name, inventory.quantity(p.sku))
         for p in inventory.products()
-        if inventory.quantity(p.sku) <= threshold
+        if inventory.quantity(p.sku)
+        <= (p.reorder_level if p.reorder_level is not None else threshold)
     ]
 
 
