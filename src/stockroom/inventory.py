@@ -2,7 +2,11 @@
 
 from decimal import Decimal
 
-from stockroom.errors import DuplicateProductError, UnknownProductError
+from stockroom.errors import (
+    DuplicateProductError,
+    InsufficientStockError,
+    UnknownProductError,
+)
 from stockroom.models import Product
 
 
@@ -39,8 +43,17 @@ class Inventory:
         return self._quantities[product.sku]
 
     def ship(self, sku: str, quantity: int) -> int:
-        """Remove shipped stock. Returns the new quantity."""
+        """Remove shipped stock. Returns the new quantity.
+
+        Raises ValueError if quantity isn't positive, and InsufficientStockError
+        if it exceeds the quantity on hand (stock is left unchanged).
+        """
+        if quantity <= 0:
+            raise ValueError("shipped quantity must be positive")
         product = self.get(sku)
+        available = self._quantities[product.sku]
+        if quantity > available:
+            raise InsufficientStockError(product.sku, quantity, available)
         self._quantities[product.sku] -= quantity
         return self._quantities[product.sku]
 
