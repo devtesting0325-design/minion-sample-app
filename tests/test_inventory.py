@@ -55,3 +55,51 @@ def test_products_are_sorted_by_sku(inventory: Inventory) -> None:
 def test_stock_values(inventory: Inventory) -> None:
     assert inventory.stock_value("BOLT-M6") == Decimal("30.00")
     assert inventory.total_value() == Decimal("30.00") + Decimal("0.40") + Decimal("37.50")
+
+
+def test_ship_more_than_on_hand_raises(inventory: Inventory) -> None:
+    import stockroom
+    from stockroom.errors import StockroomError
+
+    with pytest.raises(stockroom.InsufficientStockError) as exc:
+        inventory.ship("NUT-M6", 10)
+    assert isinstance(exc.value, StockroomError)
+
+
+def test_insufficient_stock_error_attributes_and_message(inventory: Inventory) -> None:
+    import stockroom
+
+    with pytest.raises(stockroom.InsufficientStockError) as exc:
+        inventory.ship("NUT-M6", 10)
+    assert exc.value.sku == "NUT-M6"
+    assert exc.value.requested == 10
+    assert exc.value.available == 4
+    msg = str(exc.value)
+    assert "NUT-M6" in msg and "10" in msg and "4" in msg
+
+
+def test_ship_insufficient_leaves_stock_unchanged(inventory: Inventory) -> None:
+    import stockroom
+
+    with pytest.raises(stockroom.InsufficientStockError):
+        inventory.ship("NUT-M6", 10)
+    assert inventory.quantity("NUT-M6") == 4
+
+
+def test_ship_exact_quantity_leaves_zero(inventory: Inventory) -> None:
+    assert inventory.ship("NUT-M6", 4) == 0
+    assert inventory.quantity("NUT-M6") == 0
+
+
+@pytest.mark.parametrize("quantity", [0, -1, -5])
+def test_ship_requires_positive_quantity(inventory: Inventory, quantity: int) -> None:
+    with pytest.raises(ValueError):
+        inventory.ship("NUT-M6", quantity)
+    assert inventory.quantity("NUT-M6") == 4
+
+
+def test_insufficient_stock_error_importable_from_package() -> None:
+    import stockroom
+
+    assert stockroom.InsufficientStockError is not None
+    assert "InsufficientStockError" in stockroom.__all__
