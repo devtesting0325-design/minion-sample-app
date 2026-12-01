@@ -24,6 +24,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="list each product's stock value, highest first, then the total",
     )
 
+    search = sub.add_parser("search", help="list products whose name contains the text")
+    search.add_argument("text")
+
     for name in ("receive", "ship"):
         cmd = sub.add_parser(name, help=f"{name} stock for a product")
         cmd.add_argument("sku")
@@ -42,6 +45,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(reports.format_value_by_product(reports.value_by_product(inventory)))
             else:
                 print(f"{inventory.total_value():.2f}")
+        elif args.command == "search":
+            print(reports.format_search(reports.search_products(inventory, args.text)))
         else:
             new_qty = getattr(inventory, args.command)(args.sku, args.quantity)
             storage.save(inventory, args.file)
