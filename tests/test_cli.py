@@ -64,7 +64,7 @@ def test_export_csv_command_to_file(
     out = str(tmp_path / "x.csv")
     assert main(["--file", str(inv_file), "export-csv", "--out", out]) == 0
     assert capsys.readouterr().out == f"Exported 3 products to {out}\n"
-    content = Path(out).read_text(encoding="utf-8", newline="")
+    content = Path(out).read_bytes().decode("utf-8")
     assert content == reports.inventory_csv(inventory)
 
 
@@ -103,7 +103,8 @@ def test_export_csv_command_empty_inventory(
     out = str(tmp_path / "e.csv")
     assert main(["--file", str(path), "export-csv", "--out", out]) == 0
     assert capsys.readouterr().out == f"Exported 0 products to {out}\n"
-    assert Path(out).read_text(encoding="utf-8") == "sku,name,quantity,unit_price,stock_value\n"
+    expected = "sku,name,quantity,unit_price,stock_value\n"
+    assert Path(out).read_bytes().decode("utf-8") == expected
 
 
 def test_export_csv_does_not_modify_inventory_file(
