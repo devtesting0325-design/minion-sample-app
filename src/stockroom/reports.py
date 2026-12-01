@@ -33,6 +33,24 @@ def format_low_stock(lines: list[LowStockLine]) -> str:
     return "\n".join([f"{'SKU':<12} {'QTY':>6}  NAME", *rows])
 
 
+def search_products(inventory: Inventory, text: str) -> list[LowStockLine]:
+    """Products whose name contains the text (ignoring case), sorted by SKU."""
+    if text.strip() == "":
+        raise ValueError("search text can't be blank")
+    needle = text.casefold()
+    return [
+        LowStockLine(p.sku, p.name, inventory.quantity(p.sku))
+        for p in inventory.products()
+        if needle in p.name.casefold()
+    ]
+
+
+def format_search(lines: list[LowStockLine]) -> str:
+    if not lines:
+        return "No matching products."
+    return "\n".join(f"{l.sku}  {l.name}  {l.quantity}" for l in lines)
+
+
 @dataclass(frozen=True)
 class ValueLine:
     sku: str

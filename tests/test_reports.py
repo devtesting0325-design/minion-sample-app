@@ -87,3 +87,48 @@ def test_format_value_by_product_empty() -> None:
     from stockroom.reports import format_value_by_product
 
     assert format_value_by_product([]) == "No products in the inventory."
+
+
+def test_search_products_sorted_by_sku(inventory: Inventory) -> None:
+    from stockroom.reports import search_products
+
+    assert search_products(inventory, "m6") == [
+        LowStockLine("BOLT-M6", "M6 bolt", 120),
+        LowStockLine("NUT-M6", "M6 nut", 4),
+    ]
+
+
+def test_search_products_case_insensitive(inventory: Inventory) -> None:
+    from stockroom.reports import search_products
+
+    assert [line.sku for line in search_products(inventory, "NUT")] == ["NUT-M6"]
+    assert [line.sku for line in search_products(inventory, "10MM")] == ["DRILL-10"]
+
+
+def test_search_products_no_match_returns_empty(inventory: Inventory) -> None:
+    from stockroom.reports import search_products
+
+    assert search_products(inventory, "zzz") == []
+
+
+def test_search_products_blank_raises(inventory: Inventory) -> None:
+    import pytest
+
+    from stockroom.reports import search_products
+
+    for text in ("", "   "):
+        with pytest.raises(ValueError, match="search text can't be blank"):
+            search_products(inventory, text)
+
+
+def test_format_search_empty() -> None:
+    from stockroom.reports import format_search
+
+    assert format_search([]) == "No matching products."
+
+
+def test_format_search_lines() -> None:
+    from stockroom.reports import format_search
+
+    text = format_search([LowStockLine("A-1", "Alpha", 3), LowStockLine("B-2", "Beta", 0)])
+    assert text == "A-1  Alpha  3\nB-2  Beta  0"

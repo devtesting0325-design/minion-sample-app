@@ -79,3 +79,43 @@ def test_ship_exact_quantity_saves(inv_file: Path, capsys: pytest.CaptureFixture
     assert main(["--file", str(inv_file), "ship", "NUT-M6", "4"]) == 0
     assert capsys.readouterr().out.strip() == "NUT-M6: 0"
     assert storage.load(inv_file).quantity("NUT-M6") == 0
+
+
+def test_search_command_match(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "search", "bolt"]) == 0
+    assert capsys.readouterr().out == "BOLT-M6  M6 bolt  120\n"
+
+
+def test_search_command_multiple_sorted(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--file", str(inv_file), "search", "m6"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "BOLT-M6  M6 bolt  120",
+        "NUT-M6  M6 nut  4",
+    ]
+
+
+def test_search_command_case_insensitive(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--file", str(inv_file), "search", "BOLT"]) == 0
+    assert capsys.readouterr().out == "BOLT-M6  M6 bolt  120\n"
+    assert main(["--file", str(inv_file), "search", "10MM"]) == 0
+    assert capsys.readouterr().out == "DRILL-10  10mm drill bit  5\n"
+
+
+def test_search_command_no_match(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "search", "zzz"]) == 0
+    assert capsys.readouterr().out == "No matching products.\n"
+
+
+@pytest.mark.parametrize("text", ["", "   "])
+def test_search_command_blank_text(
+    inv_file: Path, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    assert main(["--file", str(inv_file), "search", text]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error:")
+    assert "blank" in captured.err
+    assert captured.out == ""
