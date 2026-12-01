@@ -87,3 +87,55 @@ def test_format_value_by_product_empty() -> None:
     from stockroom.reports import format_value_by_product
 
     assert format_value_by_product([]) == "No products in the inventory."
+
+
+def test_inventory_csv_header_and_rows(inventory: Inventory) -> None:
+    import csv
+    import io
+
+    from stockroom.reports import inventory_csv
+
+    rows = list(csv.reader(io.StringIO(inventory_csv(inventory))))
+    assert rows[0] == ["sku", "name", "quantity", "unit_price", "stock_value"]
+    assert rows[1:] == [
+        ["BOLT-M6", "M6 bolt", "120", "0.25", "30.00"],
+        ["DRILL-10", "10mm drill bit", "5", "7.50", "37.50"],
+        ["NUT-M6", "M6 nut", "4", "0.10", "0.40"],
+    ]
+
+
+def test_inventory_csv_two_decimals() -> None:
+    import csv
+    import io
+
+    from stockroom.reports import inventory_csv
+
+    inv = _make_inventory([("A", 2, "3"), ("Z", 0, "9.99")])
+    rows = list(csv.reader(io.StringIO(inventory_csv(inv))))
+    assert rows[1][3:] == ["3.00", "6.00"]
+    assert rows[2][3:] == ["9.99", "0.00"]
+
+
+def test_inventory_csv_quoting(inventory: Inventory) -> None:
+    import csv
+    import io
+    from decimal import Decimal
+
+    from stockroom import Product
+    from stockroom.reports import inventory_csv
+
+    name = 'Bolt, M6 "long"'
+    inventory.add_product(Product(sku="LONG", name=name, unit_price=Decimal("1.00")), 2)
+    text = inventory_csv(inventory)
+    assert '"Bolt, M6 ""long"""' in text
+    rows = list(csv.DictReader(io.StringIO(text)))
+    by_sku = {row["sku"]: row for row in rows}
+    assert by_sku["LONG"]["name"] == name
+    assert by_sku["LONG"]["stock_value"] == "2.00"
+    assert len(rows) == 4
+
+
+def test_inventory_csv_empty() -> None:
+    from stockroom.reports import inventory_csv
+
+    assert inventory_csv(Inventory()) == "sku,name,quantity,unit_price,stock_value\n"

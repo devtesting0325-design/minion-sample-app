@@ -54,3 +54,73 @@ def test_value_by_product_command_empty_inventory(
     storage.save(Inventory(), path)
     assert main(["--file", str(path), "value", "--by-product"]) == 0
     assert capsys.readouterr().out == "No products in the inventory.\n"
+
+
+def test_export_csv_command_to_file(
+    inventory: Inventory, inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from stockroom import reports
+
+    out = str(tmp_path / "x.csv")
+    assert main(["--file", str(inv_file), "export-csv", "--out", out]) == 0
+    assert capsys.readouterr().out == f"Exported 3 products to {out}\n"
+    content = Path(out).read_text(encoding="utf-8", newline="")
+    assert content == reports.inventory_csv(inventory)
+
+
+def test_export_csv_command_stdout(
+    inventory: Inventory, inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from stockroom import reports
+
+    assert main(["--file", str(inv_file), "export-csv"]) == 0
+    assert capsys.readouterr().out == reports.inventory_csv(inventory)
+
+
+def test_export_csv_command_utf8(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from decimal import Decimal
+
+    from stockroom import Product
+
+    inv = Inventory()
+    inv.add_product(Product(sku="ECR", name="Écrou µ", unit_price=Decimal("0.50")), 3)
+    path = tmp_path / "u.json"
+    storage.save(inv, path)
+    out = str(tmp_path / "u.csv")
+    assert main(["--file", str(path), "export-csv", "--out", out]) == 0
+    capsys.readouterr()
+    text = Path(out).read_bytes().decode("utf-8")
+    assert "ECR,Écrou µ,3,0.50,1.50" in text
+
+
+def test_export_csv_command_empty_inventory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "empty.json"
+    storage.save(Inventory(), path)
+    assert main(["--file", str(path), "export-csv"]) == 0
+    assert capsys.readouterr().out == "sku,name,quantity,unit_price,stock_value\n"
+    out = str(tmp_path / "e.csv")
+    assert main(["--file", str(path), "export-csv", "--out", out]) == 0
+    assert capsys.readouterr().out == f"Exported 0 products to {out}\n"
+    assert Path(out).read_text(encoding="utf-8") == "sku,name,quantity,unit_price,stock_value\n"
+
+
+def test_export_csv_does_not_modify_inventory_file(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = inv_file.read_bytes()
+    assert main(["--file", str(inv_file), "export-csv"]) == 0
+    assert inv_file.read_bytes() == before
+    out = str(tmp_path / "x.csv")
+    assert main(["--file", str(inv_file), "export-csv", "--out", out]) == 0
+    assert inv_file.read_bytes() == before
+    capsys.readouterr()
+
+
+def test_export_csv_unwritable_out_is_an_error(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = str(tmp_path / "missing-dir" / "x.csv")
+    assert main(["--file", str(inv_file), "export-csv", "--out", out]) == 1
+    assert capsys.readouterr().err.startswith("error:")
