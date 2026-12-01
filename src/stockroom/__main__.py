@@ -24,6 +24,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="list each product's stock value, highest first, then the total",
     )
 
+    exp = sub.add_parser("export-csv", help="export the whole inventory as CSV")
+    exp.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="write the CSV to this file instead of standard output",
+    )
+
     for name in ("receive", "ship"):
         cmd = sub.add_parser(name, help=f"{name} stock for a product")
         cmd.add_argument("sku")
@@ -42,11 +50,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(reports.format_value_by_product(reports.value_by_product(inventory)))
             else:
                 print(f"{inventory.total_value():.2f}")
+        elif args.command == "export-csv":
+            text = reports.inventory_csv(inventory)
+            if args.out is None:
+                sys.stdout.write(text)
+            else:
+                with args.out.open("w", encoding="utf-8", newline="") as f:
+                    f.write(text)
+                print(f"Exported {len(inventory.products())} products to {args.out}")
         else:
             new_qty = getattr(inventory, args.command)(args.sku, args.quantity)
             storage.save(inventory, args.file)
             print(f"{args.sku.upper()}: {new_qty}")
-    except (StockroomError, ValueError) as exc:
+    except (StockroomError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

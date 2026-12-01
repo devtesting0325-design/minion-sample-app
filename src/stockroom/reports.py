@@ -1,5 +1,7 @@
 """Reports over an inventory."""
 
+import csv
+import io
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -64,3 +66,20 @@ def format_value_by_product(lines: list[ValueLine]) -> str:
     ]
     total = sum((l.value for l in lines), Decimal("0.00"))
     return "\n".join([header, *rows, f"{'TOTAL':<12} {'':>6} {'':>10} {total:>12.2f}"])
+
+
+CSV_HEADER = ("sku", "name", "quantity", "unit_price", "stock_value")
+
+
+def inventory_csv(inventory: Inventory) -> str:
+    """The whole inventory as CSV text, one row per product sorted by SKU."""
+    lines = sorted(value_by_product(inventory), key=lambda line: line.sku)
+    names = {p.sku: p.name for p in inventory.products()}
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(CSV_HEADER)
+    for line in lines:
+        writer.writerow(
+            [line.sku, names[line.sku], line.quantity, f"{line.unit_price:.2f}", f"{line.value:.2f}"]
+        )
+    return buffer.getvalue()
