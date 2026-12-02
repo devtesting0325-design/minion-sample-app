@@ -107,6 +107,24 @@ def test_export_csv_command_empty_inventory(
     assert Path(out).read_bytes().decode("utf-8") == expected
 
 
+def test_export_csv_empty_inventory_file_is_header_only_and_unmodified(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import csv
+
+    path = tmp_path / "empty.json"
+    storage.save(Inventory(), path)
+    before = path.read_bytes()
+    out = tmp_path / "e.csv"
+    assert main(["--file", str(path), "export-csv", "--out", str(out)]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    with out.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.reader(f))
+    assert rows == [["sku", "name", "quantity", "unit_price", "stock_value"]]
+    assert path.read_bytes() == before
+
+
 def test_export_csv_does_not_modify_inventory_file(
     inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

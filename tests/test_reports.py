@@ -139,3 +139,14 @@ def test_inventory_csv_empty() -> None:
     from stockroom.reports import inventory_csv
 
     assert inventory_csv(Inventory()) == "sku,name,quantity,unit_price,stock_value\n"
+
+
+def test_inventory_csv_empty_is_readable_header_only_csv() -> None:
+    import csv
+    import io
+
+    from stockroom.reports import inventory_csv
+
+    reader = csv.DictReader(io.StringIO(inventory_csv(Inventory())))
+    assert reader.fieldnames == ["sku", "name", "quantity", "unit_price", "stock_value"]
+    assert list(reader) == []
