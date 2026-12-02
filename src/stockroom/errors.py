@@ -25,6 +25,18 @@ class InsufficientStockError(StockroomError):
         self.available = available
 
 
+class ProductHasStockError(StockroomError):
+    """Raised when removing a product that still has stock on hand."""
+
+    def __init__(self, sku: str, quantity: int) -> None:
+        super().__init__(
+            f"cannot remove {sku}: {quantity} still in stock "
+            "(stock must be zero before a product can be removed)"
+        )
+        self.sku = sku
+        self.quantity = quantity
+
+
 class DuplicateProductError(StockroomError):
     """Raised when adding a product whose SKU already exists."""
 

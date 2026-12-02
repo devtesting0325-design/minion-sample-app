@@ -24,6 +24,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="list each product's stock value, highest first, then the total",
     )
 
+    rem = sub.add_parser("remove", help="remove a product that has no stock")
+    rem.add_argument("sku")
+
     for name in ("receive", "ship"):
         cmd = sub.add_parser(name, help=f"{name} stock for a product")
         cmd.add_argument("sku")
@@ -42,6 +45,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(reports.format_value_by_product(reports.value_by_product(inventory)))
             else:
                 print(f"{inventory.total_value():.2f}")
+        elif args.command == "remove":
+            inventory.remove_product(args.sku)
+            storage.save(inventory, args.file)
+            print(f"removed: {args.sku.upper()}")
         else:
             new_qty = getattr(inventory, args.command)(args.sku, args.quantity)
             storage.save(inventory, args.file)

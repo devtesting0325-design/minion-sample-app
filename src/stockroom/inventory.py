@@ -5,6 +5,7 @@ from decimal import Decimal
 from stockroom.errors import (
     DuplicateProductError,
     InsufficientStockError,
+    ProductHasStockError,
     UnknownProductError,
 )
 from stockroom.models import Product
@@ -56,6 +57,19 @@ class Inventory:
             raise InsufficientStockError(product.sku, quantity, available)
         self._quantities[product.sku] -= quantity
         return self._quantities[product.sku]
+
+    def remove_product(self, sku: str) -> None:
+        """Remove a product that has no stock.
+
+        Raises UnknownProductError if the SKU isn't known, and
+        ProductHasStockError if stock is on hand (nothing is changed).
+        """
+        product = self.get(sku)
+        quantity = self._quantities[product.sku]
+        if quantity > 0:
+            raise ProductHasStockError(product.sku, quantity)
+        del self._products[product.sku]
+        del self._quantities[product.sku]
 
     def products(self) -> list[Product]:
         """All products, sorted by SKU."""
