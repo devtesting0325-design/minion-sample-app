@@ -125,3 +125,23 @@ def test_export_csv_unwritable_out_is_an_error(
     out = str(tmp_path / "missing-dir" / "x.csv")
     assert main(["--file", str(inv_file), "export-csv", "--out", out]) == 1
     assert capsys.readouterr().err.startswith("error:")
+
+
+def test_export_csv_missing_output_folder_message_is_clear(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "missing-dir"
+    out = folder / "x.csv"
+    assert main(["--file", str(inv_file), "export-csv", "--out", str(out)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    err = captured.err
+    assert err.startswith("error:")
+    assert err.count("\n") == 1
+    # Names the folder that is missing and says it does not exist,
+    # instead of a raw "[Errno 2] No such file or directory" message.
+    assert str(folder) in err
+    assert "does not exist" in err
+    assert "Errno" not in err
+    assert not folder.exists()
+    assert not out.exists()
