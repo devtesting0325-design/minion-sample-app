@@ -103,3 +103,42 @@ def test_insufficient_stock_error_importable_from_package() -> None:
 
     assert stockroom.InsufficientStockError is not None
     assert "InsufficientStockError" in stockroom.__all__
+
+
+def test_remove_product_removes(inventory: Inventory) -> None:
+    inventory.ship("NUT-M6", 4)
+    inventory.remove_product("nut-m6")
+    with pytest.raises(UnknownProductError):
+        inventory.get("NUT-M6")
+    assert "NUT-M6" not in [p.sku for p in inventory.products()]
+    assert inventory.quantity("BOLT-M6") == 120
+    assert inventory.quantity("DRILL-10") == 5
+
+
+def test_remove_product_unknown_raises(inventory: Inventory) -> None:
+    with pytest.raises(UnknownProductError):
+        inventory.remove_product("NOPE")
+
+
+def test_remove_product_with_stock_raises(inventory: Inventory) -> None:
+    from stockroom.errors import ProductHasStockError
+
+    with pytest.raises(ProductHasStockError) as exc:
+        inventory.remove_product("BOLT-M6")
+    assert "BOLT-M6" in str(exc.value) and "120" in str(exc.value)
+    assert inventory.get("BOLT-M6").name == "M6 bolt"
+    assert inventory.quantity("BOLT-M6") == 120
+
+
+def test_remove_product_keeps_total_value(inventory: Inventory) -> None:
+    inventory.ship("NUT-M6", 4)
+    assert inventory.total_value() == Decimal("67.50")
+    inventory.remove_product("NUT-M6")
+    assert inventory.total_value() == Decimal("67.50")
+
+
+def test_remove_product_allows_re_adding(inventory: Inventory) -> None:
+    inventory.ship("NUT-M6", 4)
+    inventory.remove_product("NUT-M6")
+    inventory.add_product(Product(sku="NUT-M6", name="M6 nut", unit_price=Decimal("0.10")), 3)
+    assert inventory.quantity("NUT-M6") == 3

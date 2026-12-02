@@ -79,3 +79,34 @@ def test_ship_exact_quantity_saves(inv_file: Path, capsys: pytest.CaptureFixture
     assert main(["--file", str(inv_file), "ship", "NUT-M6", "4"]) == 0
     assert capsys.readouterr().out.strip() == "NUT-M6: 0"
     assert storage.load(inv_file).quantity("NUT-M6") == 0
+
+
+def test_remove_command_saves(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "ship", "NUT-M6", "4"]) == 0
+    capsys.readouterr()
+    assert main(["--file", str(inv_file), "remove", "nut-m6"]) == 0
+    assert capsys.readouterr().out == "removed: NUT-M6\n"
+    skus = [p.sku for p in storage.load(inv_file).products()]
+    assert "NUT-M6" not in skus
+    assert "BOLT-M6" in skus and "DRILL-10" in skus
+
+
+def test_remove_unknown_product_is_an_error(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = inv_file.read_text()
+    assert main(["--file", str(inv_file), "remove", "NOPE"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error:")
+    assert "unknown product" in err
+    assert inv_file.read_text() == before
+
+
+def test_remove_product_with_stock_is_an_error(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--file", str(inv_file), "remove", "BOLT-M6"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error:")
+    assert "BOLT-M6" in err and "120" in err and "zero" in err
+    assert storage.load(inv_file).quantity("BOLT-M6") == 120
