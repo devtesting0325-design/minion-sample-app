@@ -32,10 +32,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the CSV to this file instead of standard output",
     )
 
-    for name in ("receive", "ship"):
-        cmd = sub.add_parser(name, help=f"{name} stock for a product")
-        cmd.add_argument("sku")
-        cmd.add_argument("quantity", type=int)
+    for command_name in ("receive", "ship"):
+        stock_parser = sub.add_parser(command_name, help=f"{command_name} stock for a product")
+        stock_parser.add_argument("sku")
+        stock_parser.add_argument("quantity", type=int)
     return parser
 
 
@@ -55,8 +55,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.out is None:
                 sys.stdout.write(text)
             else:
-                with args.out.open("w", encoding="utf-8", newline="") as f:
-                    f.write(text)
+                out_dir = args.out.parent
+                if not out_dir.is_dir():
+                    raise ValueError(f"output folder does not exist: {out_dir}")
+                with args.out.open("w", encoding="utf-8", newline="") as out_file:
+                    out_file.write(text)
                 print(f"Exported {len(inventory.products())} products to {args.out}")
         else:
             new_qty = getattr(inventory, args.command)(args.sku, args.quantity)
