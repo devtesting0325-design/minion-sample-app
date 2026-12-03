@@ -119,3 +119,93 @@ def test_search_command_blank_text(
     assert captured.err.startswith("error:")
     assert "blank" in captured.err
     assert captured.out == ""
+
+
+def _delivery(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "delivery.csv"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_receive_file_adds_quantities(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = _delivery(tmp_path, "sku,quantity\nNUT-M6,6\nbolt-m6,10\n")
+    assert main(["--file", str(inv_file), "receive-file", str(csv_path)]) == 0
+    assert capsys.readouterr().out.splitlines() == ["NUT-M6: 10", "BOLT-M6: 130"]
+    loaded = storage.load(inv_file)
+    assert loaded.quantity("NUT-M6") == 10
+    assert loaded.quantity("BOLT-M6") == 130
+    assert loaded.quantity("DRILL-10") == 5
+
+
+def test_receive_file_repeated_sku(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = _delivery(tmp_path, "sku,quantity\nNUT-M6,1\nNUT-M6,2\n")
+    assert main(["--file", str(inv_file), "receive-file", str(csv_path)]) == 0
+    assert capsys.readouterr().out.splitlines() == ["NUT-M6: 7"]
+    assert storage.load(inv_file).quantity("NUT-M6") == 7
+
+
+def test_receive_file_missing_file(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = inv_file.read_bytes()
+    assert main(["--file", str(inv_file), "receive-file", str(tmp_path / "nope.csv")]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error:")
+    assert captured.out == ""
+    assert inv_file.read_bytes() == before
+    assert storage.load(inv_file).quantity("NUT-M6") == 4
+
+
+def test_receive_file_missing_columns(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = inv_file.read_bytes()
+    csv_path = _delivery(tmp_path, "sku,qty\nNUT-M6,6\n")
+    assert main(["--file", str(inv_file), "receive-file", str(csv_path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error:")
+    assert captured.out == ""
+    assert inv_file.read_bytes() == before
+    assert storage.load(inv_file).quantity("NUT-M6") == 4
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ("NOPE,5", "line 3: unknown product: NOPE"),
+        ("BOLT-M6,0", "line 3: received quantity must be positive"),
+        ("BOLT-M6,x", "line 3: invalid quantity 'x'"),
+    ],
+)
+def test_receive_file_bad_row_message(
+    inv_file: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    row: str,
+    message: str,
+) -> None:
+    before = inv_file.read_bytes()
+    csv_path = _delivery(tmp_path, f"sku,quantity\nNUT-M6,6\n{row}\n")
+    assert main(["--file", str(inv_file), "receive-file", str(csv_path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error:")
+    assert message in captured.err
+    assert captured.out == ""
+    assert inv_file.read_bytes() == before
+    assert storage.load(inv_file).quantity("NUT-M6") == 4
+
+
+def test_receive_file_header_only(
+    inv_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = _delivery(tmp_path, "sku,quantity\n")
+    assert main(["--file", str(inv_file), "receive-file", str(csv_path)]) == 0
+    assert capsys.readouterr().out == ""
+    loaded = storage.load(inv_file)
+    assert loaded.quantity("NUT-M6") == 4
+    assert loaded.quantity("BOLT-M6") == 120
+    assert loaded.quantity("DRILL-10") == 5
