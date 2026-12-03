@@ -3,10 +3,12 @@
 import argparse
 import sys
 from collections.abc import Sequence
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from stockroom import delivery, reports, storage
 from stockroom.errors import DeliveryFileError, StockroomError
+from stockroom.models import Product
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,12 +38,30 @@ def build_parser() -> argparse.ArgumentParser:
         "receive-file", help="receive a delivery from a CSV file with columns sku,quantity"
     )
     rf.add_argument("path", type=Path)
+
+    add = sub.add_parser("add", help="add a new product")
+    add.add_argument("sku")
+    add.add_argument("name")
+    add.add_argument("price", help="unit price, e.g. 2.50")
+    add.add_argument("--quantity", type=int, default=0, help="initial quantity (default 0)")
     return parser
+
+
+def _parse_price(text: str) -> Decimal:
+    try:
+        price = Decimal(text.strip())
+    except InvalidOperation:
+        raise ValueError(f"invalid price: {text!r}") from None
+    if not price.is_finite():
+        raise ValueError(f"invalid price: {text!r}")
+    return price
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "add" and not args.file.exists():
+            raise StockroomError(f"inventory file not found: {args.file}")
         inventory = storage.load(args.file)
         if args.command == "low-stock":
             print(reports.format_low_stock(reports.low_stock(inventory, args.threshold)))
@@ -62,6 +82,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             storage.save(inventory, args.file)
             for sku, new_qty in received.items():
                 print(f"{sku}: {new_qty}")
+        elif args.command == "add":
+            product = Product(sku=args.sku, name=args.name, unit_price=_parse_price(args.price))
+            inventory.add_product(product, args.quantity)
+            storage.save(inventory, args.file)
+            print(f"{product.sku}: {args.quantity}")
         else:
             new_qty = getattr(inventory, args.command)(args.sku, args.quantity)
             storage.save(inventory, args.file)

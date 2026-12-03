@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -209,3 +210,75 @@ def test_receive_file_header_only(
     assert loaded.quantity("NUT-M6") == 4
     assert loaded.quantity("BOLT-M6") == 120
     assert loaded.quantity("DRILL-10") == 5
+
+
+def test_add_command_saves_with_zero_quantity(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--file", str(inv_file), "add", "wid-1", "Widget", "2.50"]) == 0
+    assert capsys.readouterr().out == "WID-1: 0\n"
+    loaded = storage.load(inv_file)
+    assert loaded.quantity("WID-1") == 0
+    assert loaded.get("WID-1").name == "Widget"
+    assert loaded.get("WID-1").unit_price == Decimal("2.50")
+    assert loaded.quantity("NUT-M6") == 4
+    assert loaded.quantity("BOLT-M6") == 120
+    assert loaded.quantity("DRILL-10") == 5
+
+
+def test_add_command_with_quantity(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "add", "wid-1", "Widget", "2.50", "--quantity", "7"]) == 0
+    assert capsys.readouterr().out == "WID-1: 7\n"
+    assert storage.load(inv_file).quantity("WID-1") == 7
+
+
+def test_add_zero_price_accepted(inv_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--file", str(inv_file), "add", "FREE-1", "Freebie", "0.00"]) == 0
+    assert capsys.readouterr().out == "FREE-1: 0\n"
+    assert storage.load(inv_file).get("FREE-1").unit_price == Decimal("0.00")
+
+
+def test_add_duplicate_sku_is_an_error(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = inv_file.read_bytes()
+    assert main(["--file", str(inv_file), "add", "nut-m6", "Other", "1.00"]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error:")
+    assert "already exists" in captured.err
+    assert captured.out == ""
+    assert inv_file.read_bytes() == before
+
+
+@pytest.mark.parametrize("price", ["abc", "", "NaN", "-1.00", "1.234"])
+def test_add_invalid_price_is_an_error(
+    inv_file: Path, capsys: pytest.CaptureFixture[str], price: str
+) -> None:
+    before = inv_file.read_bytes()
+    assert main(["--file", str(inv_file), "add", "WID-1", "Widget", price]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error:")
+    if price == "abc":
+        assert "invalid price" in captured.err
+    assert captured.out == ""
+    assert inv_file.read_bytes() == before
+
+
+def test_add_negative_quantity_is_an_error(
+    inv_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = inv_file.read_bytes()
+    assert main(["--file", str(inv_file), "add", "WID-1", "Widget", "1.00", "--quantity=-1"]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("error:")
+    assert captured.out == ""
+    assert inv_file.read_bytes() == before
+
+
+def test_add_missing_inventory_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "missing.json"
+    assert main(["--file", str(path), "add", "WID-1", "Widget", "1.00"]) == 1
+    captured = capsys.readouterr()
+    assert captured.err == f"error: inventory file not found: {path}\n"
+    assert captured.out == ""
+    assert not path.exists()
