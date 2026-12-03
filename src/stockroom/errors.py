@@ -5,6 +5,10 @@ class StockroomError(Exception):
     """Base class for all stockroom errors."""
 
 
+class DeliveryFileError(StockroomError):
+    """Raised when a delivery CSV can't be read or is malformed."""
+
+
 class UnknownProductError(StockroomError):
     """Raised when an operation refers to a SKU that isn't in the inventory."""
 

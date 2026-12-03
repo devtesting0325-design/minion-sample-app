@@ -5,8 +5,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from stockroom import reports, storage
-from stockroom.errors import StockroomError
+from stockroom import delivery, reports, storage
+from stockroom.errors import DeliveryFileError, StockroomError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -31,6 +31,11 @@ def build_parser() -> argparse.ArgumentParser:
         cmd = sub.add_parser(name, help=f"{name} stock for a product")
         cmd.add_argument("sku")
         cmd.add_argument("quantity", type=int)
+
+    rf = sub.add_parser(
+        "receive-file", help="receive a delivery from a CSV file with columns sku,quantity"
+    )
+    rf.add_argument("path", type=Path)
     return parser
 
 
@@ -47,6 +52,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"{inventory.total_value():.2f}")
         elif args.command == "search":
             print(reports.format_search(reports.search_products(inventory, args.text)))
+        elif args.command == "receive-file":
+            received: dict[str, int] = {}
+            for row in delivery.read_delivery(args.path):
+                try:
+                    received[row.sku.upper()] = inventory.receive(row.sku, row.quantity)
+                except (StockroomError, ValueError) as exc:
+                    raise DeliveryFileError(f"line {row.line}: {exc}") from exc
+            storage.save(inventory, args.file)
+            for sku, new_qty in received.items():
+                print(f"{sku}: {new_qty}")
         else:
             new_qty = getattr(inventory, args.command)(args.sku, args.quantity)
             storage.save(inventory, args.file)
